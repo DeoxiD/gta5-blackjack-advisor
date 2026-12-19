@@ -1,0 +1,15 @@
+venv/
+
+shots/
+stats.json
+advisor.log
+report.html
+samples/
+unreadable/
+.build-venv/
+build/
+settings.json
+__pycache__/
+bet_shots/
+auto.log
+*.bak*

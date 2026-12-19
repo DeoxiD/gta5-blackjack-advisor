@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackjack statistics</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d0e;--panel:#16191b;--line:#2c3134;--text:#f2f2f2;--dim:#a9afb3;--brass:#f0c850;--win:#72cc72;--lose:#f0625f;--push:#80868a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Bahnschrift,"Segoe UI",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 20px 64px}h1{font-size:44px;line-height:1.1;margin:0;font-stretch:75%}h2{font-size:20px;margin:0 0 4px}
+p{margin:4px 0 12px;max-width:70ch}.dim{color:var(--dim)}section{margin-top:40px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:24px}
+.tile,.card{background:var(--panel);border:1px solid var(--line);padding:16px}
+.tile b{display:block;font-size:30px;line-height:1.2}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:24px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th{font-weight:600;color:var(--dim);text-align:right}
+td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
+form{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0 16px}label{display:grid;gap:4px;color:var(--dim);font-size:14px}
+input{width:130px;background:var(--bg);color:var(--text);border:1px solid var(--push);border-radius:6px;padding:8px 10px;font:inherit}
+input:focus-visible,summary:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--dim);font-size:13px}.scroll{overflow:auto;max-height:420px}
+.bar{display:flex;gap:2px;height:14px;min-width:120px}.bar i{display:block;height:100%;border-radius:2px}
+#tip{min-height:24px}summary{cursor:pointer;padding:4px 0}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 6px 0 14px}.key i:first-child{margin-left:0}
+</style></head><body><main>
+<h1>Blackjack statistics</h1><div class="dim" id="made"></div>
+<div class="tiles" id="tiles"></div>
+<section><h2>Chips won or lost</h2><div id="tip" class="dim"></div><div class="card" id="chart"></div></section>
+<section><h2>What would it take?</h2>
+<p class="dim">Plays 4,000 simulated sessions with perfect moves and a fixed bet. Nothing here touches the game.</p>
+<form id="sim"><label>Your chips<input name="chips" type="number" min="1" max="100000000"></label>
+<label>Bet per hand<input name="bet" type="number" min="1" max="100000000"></label>
+<label>I want to win<input name="goal" type="number" min="1" max="100000000"></label>
+<label>Stop after (hands)<input name="hands" type="number" min="1" max="3000" value="500"></label></form>
+<div class="tiles" id="goal" aria-live="polite" style="margin-top:0"></div>
+<div class="card scroll" style="margin-top:12px"><table id="ranges"></table></div></section>
+<section class="two"><div><h2>You against the odds</h2><p class="dim" id="luck"></p><table id="odds"></table></div>
+<div><h2>By dealer card</h2><p class="dim key"><i style="background:var(--win)"></i>won<i style="background:var(--push)"></i>push<i style="background:var(--lose)"></i>lost</p><table id="dealer"></table></div></section>
+<section class="two"><div><h2>Cards dealt</h2><p class="dim" id="cardnote"></p><table id="cards"></table></div>
+<div><h2>Would counting cards help?</h2><p id="shoe"></p></div></section>
+<section><details><summary>Every recorded hand</summary><div class="card scroll"><table id="hands"></table></div></details></section>
+</main><script>
+const D=/*DATA*/null,$=i=>document.getElementById(i),pc=(x,d=0)=>(x*100).toFixed(d)+'%',f=n=>Math.round(n).toLocaleString('en-US'),
+sg=n=>(n>0?'+':n<0?'−':'')+f(Math.abs(n)),col=n=>n>0?'var(--win)':n<0?'var(--lose)':'var(--text)',C=c=>c==11?'A':c==null?'?':c,
+row=(a,t='td')=>'<tr>'+a.map(x=>`<${t}>${x}</${t}>`).join('')+'</tr>',tile=(v,l,c='')=>`<div class="tile"><b style="color:${c||'inherit'}">${v}</b><span class="dim">${l}</span></div>`;
+$('made').textContent='All recorded hands, made '+D.made;
+const T=D.total,net=D.deltas.reduce((a,d)=>a+d[1],0);
+$('tiles').innerHTML=tile(sg(net),`chips over ${D.deltas.length} hands with a known balance`,col(net))+tile(T,'hands recorded')+tile(T?pc(D.n.win/T):'–',`won (${D.n.win} won, ${D.n.push} push, ${D.n.lose} lost)`)+tile(D.decided?pc(D.followed/D.decided):'–',`best moves (${D.followed} of ${D.decided})`);
+(function(){let s=0;const p=[0,...D.deltas.map(d=>s+=d[1])];if(p.length<2){$('chart').textContent='No chip balance recorded yet.';return}
+const w=1000,h=260,L=64,R=12,t=12,b=24,lo=Math.min(...p),hi=Math.max(...p),x=i=>L+i*(w-L-R)/(p.length-1),y=v=>h-b-(v-lo)/((hi-lo)||1)*(h-t-b);
+$('chart').innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Chips won or lost after each hand, now ${sg(p.at(-1))}">`+[...new Set([lo,0,hi])].filter(v=>v==0||Math.abs(y(v)-y(0))>16).map(v=>`<line x1="${L}" x2="${w-R}" y1="${y(v)}" y2="${y(v)}" stroke="${v?'var(--line)':'var(--push)'}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${sg(v)}</text>`).join('')+
+`<polyline fill="none" stroke="var(--brass)" stroke-width="2" stroke-linejoin="round" points="${p.map((v,i)=>x(i)+','+y(v)).join(' ')}"/><circle id="dot" r="5" fill="var(--brass)" stroke="var(--panel)" stroke-width="2"/><text x="${w-R}" y="${h-4}" text-anchor="end">${p.length-1} hands</text></svg>`;
+const show=i=>{$('dot').setAttribute('cx',x(i));$('dot').setAttribute('cy',y(p[i]));const d=D.deltas[i-1];$('tip').textContent=d?`Hand ${i}, ${d[0]}: ${d[3]} vs ${d[4]}, ${{win:'won',lose:'lost',push:'push'}[d[2]]||'not read'} ${sg(d[1])}. Total ${sg(p[i])}`:'Start'};
+show(p.length-1);const v=$('chart').firstChild;v.onpointermove=e=>{const r=v.getBoundingClientRect();show(Math.max(0,Math.min(p.length-1,Math.round(((e.clientX-r.left)/r.width*w-L)/(w-L-R)*(p.length-1)))))};v.onpointerleave=()=>show(p.length-1)})();
+const cum=[];D.dist.reduce((a,[v,p])=>(cum.push([a+p,v]),a+p),0);
+const draw=()=>{const r=Math.random();for(const[c,v]of cum)if(r<c)return v;return 0};
+const F=$('sim'),abs=D.deltas.map(d=>Math.abs(d[1])).filter(Boolean).slice(-9).sort((a,b)=>a-b);
+F.chips.value=D.chips||1000;F.bet.value=abs.length?abs[abs.length>>1]:10;F.goal.value=F.bet.value*10;
+function sim(){const c=+F.chips.value,b=+F.bet.value,g=+F.goal.value,H=Math.min(3000,+F.hands.value|0);if(!(c>0&&b>0&&g>0&&H>0))return;
+let won=0,broke=0;const N=4000;for(let k=0;k<N;k++){let m=c;for(let i=0;i<H;i++){if(m<b){broke++;break}m+=Math.max(-m,draw()*b);if(m>=c+g){won++;break}}}
+$('goal').innerHTML=tile(pc(won/N),`reach +${f(g)} within ${f(H)} hands`,'var(--win)')+tile(pc(broke/N),'run out of chips first','var(--lose)')+tile(pc((N-won-broke)/N),'neither by then')+tile(sg(D.edge*b*100),'average result per 100 hands');
+const steps=[50,100,250,500,1000],res=steps.map(()=>[]);for(let k=0;k<N;k++){let m=0,j=0;for(let i=1;i<=1000;i++){m+=draw()*b;if(i==steps[j])res[j++].push(m)}}
+$('ranges').innerHTML=row(['If you play','Chance to be ahead','Unlucky (1 in 10)','Typical','Lucky (1 in 10)'],'th')+steps.map((n,j)=>{const r=res[j].sort((a,b)=>a-b),q=x=>r[Math.floor(x*N)];return row([n+' hands',pc(r.filter(v=>v>0).length/N),sg(q(.1)),sg(q(.5)),sg(q(.9))])}).join('')}
+F.oninput=sim;F.onsubmit=e=>e.preventDefault();sim();
+$('odds').innerHTML=row(['','You','Best play, long run'],'th')+[['win','Won'],['push','Push'],['lose','Lost']].map(([k,l])=>row([l,T?pc(D.n[k]/T):'–',pc(D.exp[k],1)])).join('')+row(['Average per hand bet','',pc(D.edge,2)]);
+$('luck').textContent=D.luck==null?'':`Luck alone gives this few wins or fewer about ${pc(D.luck)} of the time. `+(D.luck<.02||D.luck>.98?'That is unusual, so keep recording.':'That is within normal luck.');
+$('dealer').innerHTML=row(['Dealer','','Won','Push','Lost'],'th')+D.by_dealer.map(([d,w,p,l])=>{const n=w+p+l;return row([C(d),n?`<div class="bar">${[[w,'win'],[p,'push'],[l,'lose']].filter(a=>a[0]).map(a=>`<i style="flex:${a[0]};background:var(--${a[1]})"></i>`).join('')}</div>`:'',w,p,l])}).join('');
+$('cardnote').textContent=`${f(D.ncards)} cards read. Ten, jack, queen and king all count as 10.`+(()=>{const[,n,e]=D.seen.find(c=>c[0]==10),z=(n-e)/Math.sqrt(e*9/13||1);return D.ncards<100?'':Math.abs(z)<2?' The number of tens looks normal.':` There are clearly ${z<0?'fewer':'more'} tens than a normal deck gives (${Math.abs(z).toFixed(1)} standard deviations). The advice and odds now assume ${pc(D.tens,1)} tens (normal: 30.8%) and follow the cards as more are recorded.`})();
+$('cards').innerHTML=row(['Card','Dealt','Expected'],'th')+D.seen.map(([c,n,e])=>row([C(c),n,e.toFixed(1)])).join('');
+const lim=2/Math.sqrt(Math.max(1,T));
+$('shoe').textContent=T<300||D.shoe==null?`Not known yet: ${T} of about 300 hands recorded. If the same small deck is used for several hands, high cards in one hand make them rarer in the next, and that will show up here. With 6 or 8 decks the effect is too small to see this way.`:D.shoe<-lim?`Possibly. The cards of one hand are linked to the next (${D.shoe.toFixed(2)}), which suggests a small deck that is not shuffled every hand.`:`Probably not. One hand's cards say nothing clear about the next (${D.shoe.toFixed(2)}), so either the deck is shuffled every hand or it is too large to tell.`;
+$('hands').innerHTML=row(['Time','Your cards','Total','Dealer cards','Total','Moves','Result','Chips'],'th')+D.hands.map(h=>row([h[0],h[1].map(C).join(' '),h[2],h[3].map(C).join(' '),h[4],h[5],{win:'won',lose:'lost',push:'push'}[h[6]]||'not read',h[7]==null?'–':sg(h[7])])).join('');
+</script></body></html>
