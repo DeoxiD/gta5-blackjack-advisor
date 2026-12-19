@@ -5,6 +5,10 @@ It reads the totals the game prints on screen (`У вас [11] , У дилера
 best move from the exact odds of every move, and shows it in an overlay together with
 your chips, wins and losses. An optional **AUTO** mode presses the keys for you.
 
+> **Final version — no further updates.** 1.0.0 is the last release of this project:
+> there will be no new versions, fixes or support. If the game's casino screen changes,
+> the advisor may stop reading it. You are free to fork and change it under the MIT license.
+
 ![The advisor over the game](docs/gameplay.jpg)
 
 *The advisor in AUTO mode at the table (chip numbers are example data).*
@@ -66,15 +70,28 @@ that reason. You can always build it yourself from the source below.
 Files written next to the exe: `stats.json` (your results), `advisor.log` (every reading
 and hand), `auto.log` (keys AUTO sent), `unreadable/` (up to 100 screen crops it could not read).
 
-## Run from source
+## Run from source (install with requirements.txt)
 
-Needs Python 3.10+.
+1. Install **Python 3.10** (64-bit) from [python.org](https://www.python.org/downloads/).
+   During setup tick **"Add python.exe to PATH"**.
+2. Download this repository: green **Code** button → **Download ZIP**, unzip it
+   (or `git clone https://github.com/DeoxiD/gta5-blackjack-advisor.git`).
+3. Open a command prompt in that folder (type `cmd` in the Explorer address bar) and run:
 
-```bat
-python -m venv venv
-venv\Scripts\pip install -r requirements.txt
-advisor.bat
-```
+   ```bat
+   python -m venv venv
+   venv\Scripts\python -m pip install -r requirements.txt
+   ```
+
+   This creates a private Python folder `venv` and installs the four packages from
+   [`requirements.txt`](requirements.txt): `numpy`, `opencv-python-headless`, `mss`, `pillow`
+   (exact versions the advisor was tested with).
+4. Check that it works: `venv\Scripts\python advisor.py --test` must print
+   `OK: 89 real screens read correctly`.
+5. Start it with **`advisor.bat`** (double-click) while GTA is open at the blackjack table.
+
+To build your own exe: run `build.bat` (needs [uv](https://docs.astral.sh/uv/)); it creates
+`..\GTA5BlackJack\BlackjackAdvisor.exe`.
 
 | File | What it does |
 |---|---|

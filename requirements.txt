@@ -1,4 +1,6 @@
-numpy
-opencv-python-headless
-mss
-pillow
+# Tested with Python 3.10 on Windows 10/11 64-bit.
+# Install: python -m pip install -r requirements.txt
+numpy==1.26.4
+opencv-python-headless==4.11.0.86
+mss==10.2.0
+pillow==12.3.0
