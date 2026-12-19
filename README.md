@@ -1,26 +1,51 @@
-# Blackjack Advisor for GTA 5 (Majestic RP)
+<p align="center">
+  <a href="../../releases/latest"><img src="docs/hero.jpg" alt="Blackjack Advisor for GTA 5 Majestic RP — played perfectly" width="100%"></a>
+</p>
 
-An on-screen helper for the casino blackjack table on the **Majestic RP** GTA 5 server.
-It reads the totals the game prints on screen (`У вас [11] , У дилера [10]`), works out the
-best move from the exact odds of every move, and shows it in an overlay together with
-your chips, wins and losses. An optional **AUTO** mode presses the keys for you.
+<p align="center">
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download-v1.0.0-f4f4f2?style=for-the-badge&labelColor=0b0c0c" alt="Download v1.0.0"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-34d399?style=for-the-badge&labelColor=0b0c0c" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/Python-3.10-e0b552?style=for-the-badge&labelColor=0b0c0c" alt="Python 3.10">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-9a9e9b?style=for-the-badge&labelColor=0b0c0c" alt="MIT license"></a>
+</p>
 
+<p align="center">
+  <a href="#what-it-does">What it does</a> &nbsp;·&nbsp;
+  <a href="#download-and-run-windows">Download</a> &nbsp;·&nbsp;
+  <a href="#run-from-source-install-with-requirementstxt">Install from source</a> &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a>
+</p>
+
+<br>
+
+An on-screen advisor for the casino blackjack table on the **Majestic RP** GTA 5 server.
+It reads the totals the game prints (`У вас [11] , У дилера [10]`), works out the best move
+from the exact odds of every move, and shows it in an overlay with your chips, wins and
+losses. An optional **AUTO** mode presses the keys for you.
+
+> [!IMPORTANT]
 > **Final version — no further updates.** 1.0.0 is the last release of this project:
 > there will be no new versions, fixes or support. If the game's casino screen changes,
 > the advisor may stop reading it. You are free to fork and change it under the MIT license.
 
-![The advisor over the game](docs/gameplay.jpg)
+> [!WARNING]
+> Blackjack has a house edge. The advisor plays perfect basic strategy, which only makes the
+> loss as small as it can be — about 0.5–2.5 % of every bet over time. It will not make you
+> rich, and no betting system (Martingale included) changes that. Automated play may break
+> your server's rules: using AUTO is at your own risk.
 
-*The advisor in AUTO mode at the table (chip numbers are example data).*
+<br>
 
-> **Read this first.** Blackjack has a house edge. The advisor plays perfect basic strategy,
-> which only makes the loss as small as it can be — about 0.5–2.5 % of every bet over time.
-> It will not make you rich, and no betting system (Martingale included) changes that.
-> Automated play may break your server's rules: using AUTO is at your own risk.
+## What it does
 
-## What it shows
+<p align="center"><img src="docs/features.jpg" alt="Features: best move with odds, AUTO mode, screen-only reading, statistics" width="100%"></p>
 
-![Overlay states: stand, double, split, AUTO with Martingale](docs/overlay_states.png)
+<p align="center"><img src="docs/showcase_game.jpg" alt="The advisor over the blackjack table in AUTO mode" width="100%"></p>
+<p align="center"><sub>AUTO mode at the table. Chip numbers are example data.</sub></p>
+
+### The overlay, part by part
+
+<p align="center"><img src="docs/overlay_states.png" alt="Overlay states: stand, double, split, AUTO with Martingale" width="100%"></p>
 
 | Part | Meaning |
 |---|---|
@@ -32,25 +57,23 @@ your chips, wins and losses. An optional **AUTO** mode presses the keys for you.
 | Chips won or lost | Result since you started, with a small chart, read from the chip counter |
 | Won / push / lost | Hand record with percentages |
 
-Buttons:
+| Button | What it does |
+|---|---|
+| **AUTO ON/OFF** | Presses the keys itself (only while GTA is the active window) and places the bet. Never splits; on a split it waits for you. |
+| **MART ON/OFF** | In AUTO, Martingale bets on the table's bet steps (10 → 20 → 40 → 80 → 200 → 400); stops when the next bet would pass 500 or your chips. Off = flat 10. |
+| **Statistics** | Opens the full report in the browser. |
+| **Reset** | Starts the count from zero (press twice). |
 
-- **AUTO ON/OFF** — the advisor presses the keys itself (only while GTA is the active
-  window) and places the bet at the bet screen. AUTO never splits; on a split it waits for you.
-- **MART ON/OFF** — in AUTO, bets follow a Martingale ladder on the table's bet steps
-  (10–100 by 10, then 150–500 by 50) and stop when the next bet would pass 500 or your chips.
-  Off = a flat 10-chip bet.
-- **Statistics** — opens a full report in the browser.
-- **Reset** — starts the count from zero (press twice).
+### Statistics report
 
-## Statistics report
+<p align="center"><img src="docs/showcase_report.jpg" alt="Statistics report" width="100%"></p>
+<p align="center"><sub>Example report from 220 simulated hands played with the advisor's moves.</sub></p>
 
-![Statistics report](docs/statistics.png)
+Built from every logged hand: the chip curve, how often the best move was played, a simulator
+("what would it take to win X with Y chips?"), your results against the expected odds, and a
+breakdown by dealer card. <a href="docs/statistics.png">Full page</a>.
 
-*Example report made from 220 simulated hands played with the advisor's moves.*
-
-The report (`report.html`) is built from every logged hand: the chip curve, how often the
-best move was played, a simulator ("what would it take to win X with Y chips?"), your
-results against the expected odds, and a breakdown by dealer card.
+<br>
 
 ## Download and run (Windows)
 
