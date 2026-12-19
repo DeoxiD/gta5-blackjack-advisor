@@ -7,6 +7,8 @@ your chips, wins and losses. An optional **AUTO** mode presses the keys for you.
 
 ![The advisor over the game](docs/gameplay.jpg)
 
+*The advisor in AUTO mode at the table (chip numbers are example data).*
+
 > **Read this first.** Blackjack has a house edge. The advisor plays perfect basic strategy,
 > which only makes the loss as small as it can be — about 0.5–2.5 % of every bet over time.
 > It will not make you rich, and no betting system (Martingale included) changes that.
@@ -39,6 +41,8 @@ Buttons:
 ## Statistics report
 
 ![Statistics report](docs/statistics.png)
+
+*Example report made from 220 simulated hands played with the advisor's moves.*
 
 The report (`report.html`) is built from every logged hand: the chip curve, how often the
 best move was played, a simulator ("what would it take to win X with Y chips?"), your
