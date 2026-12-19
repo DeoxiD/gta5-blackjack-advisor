@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download-v1.0.0-f4f4f2?style=for-the-badge&labelColor=0b0c0c" alt="Download v1.0.0"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download-v1.1.0-f4f4f2?style=for-the-badge&labelColor=0b0c0c" alt="Download v1.1.0"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-34d399?style=for-the-badge&labelColor=0b0c0c" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Python-3.10-e0b552?style=for-the-badge&labelColor=0b0c0c" alt="Python 3.10">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-9a9e9b?style=for-the-badge&labelColor=0b0c0c" alt="MIT license"></a>
@@ -24,14 +24,14 @@ from the exact odds of every move, and shows it in an overlay with your chips, w
 losses. An optional **AUTO** mode presses the keys for you.
 
 > [!IMPORTANT]
-> **Final version — no further updates.** 1.0.0 is the last release of this project:
+> **Final version — no further updates.** 1.1.0 is the last release of this project:
 > there will be no new versions, fixes or support. If the game's casino screen changes,
 > the advisor may stop reading it. You are free to fork and change it under the MIT license.
 
 > [!WARNING]
 > Blackjack has a house edge. The advisor plays perfect basic strategy, which only makes the
 > loss as small as it can be — about 0.5–2.5 % of every bet over time. It will not make you
-> rich, and no betting system (Martingale included) changes that. Automated play may break
+> rich, and no betting system changes that. Automated play may break
 > your server's rules: using AUTO is at your own risk.
 
 <br>
@@ -45,7 +45,7 @@ losses. An optional **AUTO** mode presses the keys for you.
 
 ### The overlay, part by part
 
-<p align="center"><img src="docs/overlay_states.png" alt="Overlay states: stand, double, split, AUTO with Martingale" width="100%"></p>
+<p align="center"><img src="docs/overlay_states.png" alt="Overlay states: hit, double, AUTO playing a split, AUTO placing the bet" width="100%"></p>
 
 | Part | Meaning |
 |---|---|
@@ -59,8 +59,7 @@ losses. An optional **AUTO** mode presses the keys for you.
 
 | Button | What it does |
 |---|---|
-| **AUTO ON/OFF** | Presses the keys itself (only while GTA is the active window) and places the bet. Never splits; on a split it waits for you. |
-| **MART ON/OFF** | In AUTO, Martingale bets on the table's bet steps (10 → 20 → 40 → 80 → 200 → 400); stops when the next bet would pass 500 or your chips. Off = flat 10. |
+| **AUTO ON/OFF** | Plays every hand itself, splits included (only while GTA is the active window), and places the bet you set with the arrows. |
 | **Statistics** | Opens the full report in the browser. |
 | **Reset** | Starts the count from zero (press twice). |
 
@@ -126,7 +125,7 @@ To build your own exe: run `build.bat` (needs [uv](https://docs.astral.sh/uv/));
 | `advisor_data.npz` | Digit templates and real test screens |
 | `build.bat` | Builds the exe (PyInstaller, folder version) into `..\GTA5BlackJack` |
 
-Self-checks: `python advisor.py --test` (reads 89 real screens) and `python report.py --test`.
+Self-checks: `python advisor.py --test` (reads 89 real screens, checks AUTO split play) and `python report.py --test`.
 
 ## How it works
 
@@ -137,8 +136,18 @@ Self-checks: `python advisor.py --test` (reads 89 real screens) and `python repo
   blackjack pays 3:2, the dealer peeks, stands on soft 17, double on any two cards and after
   a split. These rules were confirmed from the logged hands (`audit.py` prints them).
 - **AUTO:** keys are sent with the Windows `SendInput` API, only when `gta5.exe` is the
-  foreground window, one press per new reading.
+  foreground window, one press per new reading. After a split the game plays hand 2 (the
+  `и [..]` total) first, then hand 1. Hand 2's total is printed over its cards and is often
+  hidden, but only AUTO's own keys change it, so AUTO acts only on a total read after its last
+  key and waits while it is hidden. The bet is not changed: AUTO presses Enter on whatever bet
+  you set with the arrows.
 
 ## License
 
 [MIT](LICENSE). Not affiliated with Rockstar Games or Majestic RP.
+
+## Changes
+
+- **1.1.0** (final) — AUTO plays split hands (hand 2 first, then hand 1). Martingale removed:
+  AUTO bets the amount you set.
+- **1.0.0** — first public version.

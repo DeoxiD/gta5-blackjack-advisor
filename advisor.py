@@ -37,11 +37,8 @@ DAS = True        # a split hand may be doubled
 
 HIT, STAND, DOUBLE, SPLIT = "hit", "stand", "double", "split"
 AUTO_KEYS = {HIT: 0x0D, STAND: 0x20, DOUBLE: 0x09, SPLIT: 0x46}   # Enter, Space, Tab, F
-# Martingale in AUTO: bet BASE_BET, double after a loss, back to BASE_BET after a win.
-# The bet screen's "РАЗМЕР СТАВКИ" value moves with the arrows: +10 up to 100, then bigger steps.
-BET = (1820, 945, 1900, 980)
-BASE_BET = 10
-ENTER, LEFT, RIGHT = 0x0D, 0x25, 0x27
+ENTER = 0x0D         # also places the bet: AUTO bets whatever you set with the arrows
+BET_PAUSE_S = 4      # after Enter the balance drops by the bet: don't place it twice
 
 
 AUTOLOG = os.path.join(HERE, "auto.log")
@@ -215,6 +212,35 @@ def moves(total, soft, dealer, can_double, can_split=False):
 
 
 # ---------------------------------------------------------------- reading
+def split_auto(sp, p, p2, d, soft, soft2, can_double, t):
+    """AUTO's move after a split, or None to wait. The game plays hand 2 (the "и [..]" total)
+    first, then hand 1. Hand 2's total is often hidden by its cards, but only our own keys
+    change it, so act on a total read after the last key, never on a hidden one.
+    sp: {"hand": 2 or 1, "p": hand 1 seen last, "at": time of the last key, "was": total then}.
+    p2: hand 2's total in this reading (int, "?" or None)."""
+    if sp["hand"] == 2 and sp["p"] is not None and p != sp["p"]:
+        sp.update(hand=1, was=None)          # hand 1 drew a card: the game is already on it
+    sp["p"] = p
+    if t - sp["at"] < 1.0:
+        return None                          # let the game show the last key's result
+    if sp["hand"] == 2:
+        if not isinstance(p2, int):
+            return None                      # hidden: wait for a clear reading
+        if p2 >= 21:
+            sp.update(hand=1, was=None)      # 21 or bust: the game moves on by itself
+        elif p2 == sp["was"] and t - sp["at"] < 3:
+            return None                      # the hit's card isn't on screen yet
+        else:
+            move = moves(p2, bool(soft2), d, can_double)[0][0]
+            sp.update(at=t, was=p2 if move == HIT else None, hand=2 if move == HIT else 1)
+            return move
+    if p >= 21 or (p == sp["was"] and t - sp["at"] < 3):
+        return None
+    move = moves(p, bool(soft), d, can_double)[0][0]
+    sp.update(at=t, was=p)
+    return move
+
+
 def grey(img):
     """White HUD text stays, coloured background drops out."""
     return np.clip(img[:, :, :3].min(2).astype(np.int16) * 2 - 230, 0, 255).astype(np.uint8)
@@ -313,47 +339,6 @@ def read_keys(strip, tpl):
     score, x = find(strip, tpl["enter"])
     enter, tab = score >= MATCH, find(strip, tpl["tab"])[0] >= MATCH
     return enter, tab, enter and tab and KEYS[0] + x < SPLIT_X
-
-
-def read_bet(img, tpl):
-    """The bet size on the bet screen ("РАЗМЕР СТАВКИ 150"), or None. A digit without a
-    template (4 was never seen on screen) makes it None, never a wrong number."""
-    g = np.clip((img[:, :, :3].min(2).astype(np.int16) - 120) * 2, 0, 255).astype(np.uint8)
-    cols = np.flatnonzero((g > 100).sum(0))
-    if not len(cols) or len(cols) > 40:
-        return None
-    runs, start = [], cols[0]
-    for a, b in zip(cols, cols[1:]):
-        if b - a > 1:
-            runs.append((start, a))
-            start = b
-    runs.append((start, cols[-1]))
-    text = ""
-    for a, b in runs:
-        glyph = np.pad(g[:, max(0, a - 1):b + 2], ((0, 0), (3, 3)))   # no bits of the neighbours
-        scores = sorted(((max(cv2.matchTemplate(glyph, t, cv2.TM_CCOEFF_NORMED).max()   # b0, b0a...: sub-pixel variants
-                              for k, t in tpl.items() if k[:2] == "b" + d), d)
-                         for d in "0123456789" if "b" + d in tpl), reverse=True)
-        if scores[0][0] < 0.75 or scores[0][0] - scores[1][0] < 0.1:
-            return None
-        text += scores[0][1]
-    return int(text) if text else None
-
-
-BETS = list(range(10, 101, 10)) + list(range(150, 501, 50))   # the arrows step through these
-
-
-def mart_bet(lost):
-    """Martingale on this table's bet steps: the smallest bet that wins back `lost` chips plus
-    BASE_BET (10, 20, 40, 80, then 200, 400...). None when that is over the 500 maximum."""
-    return next((b for b in BETS if b >= lost + BASE_BET), None)
-
-
-def bet_key(value, target):
-    """Next key at the bet screen: ENTER once the bet shown is the target, else an arrow."""
-    if value is None:
-        return None                  # not read: wait for a clear reading
-    return ENTER if value == target else RIGHT if value < target else LEFT
 
 
 def read_chips(img, tpl):
@@ -649,7 +634,8 @@ def main():
             use_tens(learned_tens(parse(f)))
     except OSError:
         pass                       # nothing recorded yet: normal deck
-    shared = {"hand": None, "title": "Waiting for a hand", "last": None, "live": None, "split": None, "auto": False, "mart": True}
+    shared = {"hand": None, "title": "Waiting for a hand", "last": None, "live": None, "split": None, "auto": False,
+              "auto_note": None}
 
     def worker():
         grabber = mss.mss()
@@ -674,7 +660,8 @@ def main():
             return img
 
         table, prev, logged, money, unread, shot_at = Table(), None, None, None, 0, 0.0
-        mg = {"top": None, "enter": 0.0}    # Martingale: balance before this losing streak; last ENTER
+        placed = [0.0]                     # when AUTO last placed a bet
+        sp = {"hand": 2, "p": None, "at": 0.0, "was": None}   # AUTO's progress through a split
         sent = [None, 0.0]                 # (reading acted on, when): one press per change, re-press if it lingers
         os.makedirs(FAILS, exist_ok=True)
         while True:
@@ -696,8 +683,7 @@ def main():
                 if money is not None and money == seen:
                     shared["live"] = money
                 chips = money if betting else None
-                bet = read_bet(grab(BET, "keys"), tpl) if betting else None
-                now = (totals, enter, tab, chips, split, second, bet)
+                now = (totals, enter, tab, chips, split, second)
                 ms = (time.perf_counter() - t0) * 1000
                 unread = unread + 1 if totals == "?" else 0
                 if unread >= 5:    # say so instead of leaving old advice up
@@ -726,9 +712,7 @@ def main():
                                 grab((0, 0, 1920, 1080)))
                 if table.turn and 4 <= table.p <= 21 and 2 <= table.d <= 11:
                     p, d, soft, dbl = table.p, table.d, table.soft, table.can_double
-                    # AUTO never splits: after a split the game plays the hidden-total hand first,
-                    # so AUTO can't play it. Skipping splits costs ~0.5% of a bet per hand.
-                    options = moves(p, bool(soft), d, dbl, split and not shared["auto"])
+                    options = moves(p, bool(soft), d, dbl, split and not table.split)
                     if split and len(os.listdir(FAILS)) < 100:     # keep a few to learn the key
                         name = os.path.join(FAILS, f"split_{time.strftime('%H%M')}.png")
                         if not os.path.exists(name):
@@ -738,33 +722,28 @@ def main():
                         (t, moves(t, bool(s), d, dbl)[0] if t and t < 22 else None)
                         for t, s in ((p, soft), (table.p2, table.soft2))]
                     shared["hand"] = (p, d, soft, options, alt if alt != options[0][0] else None)
-                    # Two hands: the keys act on whichever hand the game is on (seen: the second
-                    # one first), and its total may be hidden, so AUTO leaves split hands to you.
-                    if shared["auto"] and not table.split and time.time() - sent[1] > (2.5 if now == sent[0] else 0.4):
-                        sent[:] = now, time.time()
-                        send_key(AUTO_KEYS[options[0][0]])
-                else:
-                    # MART off: flat BASE_BET bets (still set by the arrows, so a raised bet comes back down)
-                    if betting and money is not None and (mg["top"] is None or money >= mg["top"]):
-                        mg["top"] = money              # streak over (or first look): count losses from here
-                    lost = mg["top"] - money if betting and money is not None and mg["top"] else 0
-                    target = mart_bet(lost) if shared["mart"] else BASE_BET
-                    shared.update(hand=None, title=(f"{'Martingale' if shared['mart'] else 'Flat'}: bet {target or 'over 500'}" if shared["auto"] else
-                                                    "Place your bet") if betting else
-                                  f"{table.p} vs {table.d or '?'}" if table.p else "Waiting for a hand")
-                    if betting and shared["auto"] and time.time() - mg["enter"] > 4 and \
-                            time.time() - sent[1] > (3 if now == sent[0] else 0.6):
-                        stop = (f"Martingale stopped: need >500" if target is None else
-                                f"Martingale stopped: {target} > chips" if money is not None and target > money else None)
-                        key = None if stop else bet_key(bet, target)
-                        if stop:
-                            shared.update(auto=False, title=stop[:34])
-                            mg["top"] = None
-                        elif key:
+                    if not table.split:
+                        sp.update(hand=2, p=None, at=0.0, was=None)
+                        shared["auto_note"] = None
+                        if shared["auto"] and time.time() - sent[1] > (2.5 if now == sent[0] else 0.4):
                             sent[:] = now, time.time()
-                            if key == ENTER:
-                                mg["enter"] = time.time()  # the balance drops by the bet: don't re-bet on it
-                            send_key(key)                 # arrows set the bet, Enter places it
+                            send_key(AUTO_KEYS[options[0][0]])
+                    elif shared["auto"]:
+                        move = split_auto(sp, p, second, d, soft, table.soft2, dbl, time.time())
+                        shared["auto_note"] = (f"AUTO: hand {sp['hand']}" + (", total hidden, waiting"
+                                               if sp["hand"] == 2 and not isinstance(second, int) else ""))
+                        if move:
+                            sent[:] = now, time.time()
+                            send_key(AUTO_KEYS[move])
+                else:
+                    shared.update(hand=None, title=("AUTO: placing your bet" if shared["auto"] else "Place your bet")
+                                  if betting else f"{table.p} vs {table.d or '?'}" if table.p else "Waiting for a hand")
+                    # The bet is whatever you set with the arrows; AUTO only presses Enter.
+                    if betting and shared["auto"] and time.time() - placed[0] > BET_PAUSE_S and \
+                            time.time() - sent[1] > (3 if now == sent[0] else 0.6):
+                        sent[:] = now, time.time()
+                        placed[0] = time.time()
+                        send_key(ENTER)
                 if now != logged or result:
                     logged = now
                     with open(LOG, "a", encoding="utf-8") as f:
@@ -814,8 +793,6 @@ def main():
                 confirm_until[0] = time.time() + 3
         elif inside(e, overlay.AUTO):
             shared["auto"] = not shared["auto"]
-        elif inside(e, overlay.MART):
-            shared["mart"] = not shared["mart"]
 
     pic.bind("<Button-1>", press)
     pic.bind("<B1-Motion>", lambda e: root.geometry(
@@ -832,7 +809,7 @@ def main():
             state = dict(hand=shared["hand"], split=shared["split"], title=shared["title"], note=note, note_kind=last,
                          win=stats.n["win"], push=stats.n["push"], lose=stats.n["lose"],
                          missed=stats.n["?"], start=stats.start, chips=stats.chips, live=shared["live"],
-                         history=list(stats.history), confirm=time.time() < confirm_until[0], auto=shared["auto"], mart=shared["mart"])
+                         history=list(stats.history), confirm=time.time() < confirm_until[0], auto=shared["auto"], auto_note=shared["auto_note"])
         if state != shown[0]:
             shown[0] = state
             pic.image = ImageTk.PhotoImage(overlay.render(state))
@@ -979,14 +956,21 @@ def test():
             assert abs(s - want[0]) < 1e-3 and abs(dx - want[1]) <= 3 and dy == want[2], (size, part, cal)
     print(f"OK: {n} real screens read correctly, {sum(ms) / n:.1f} ms average")
     assert set(AUTO_KEYS) == {HIT, STAND, DOUBLE, SPLIT}   # auto mode covers every move
-    with np.load(DATA) as z:                               # bet screen values, read from real screens
-        assert [read_bet(s, tpl) for s in z["x_bets"]] == list(z["x_bet_values"])
-    assert bet_key(10, 10) == ENTER and bet_key(80, 10) == LEFT and bet_key(None, 10) is None
-    assert bet_key(30, 40) == RIGHT and bet_key(50, 40) == LEFT and bet_key(200, 200) == ENTER
-    # losses in a row 10, 20, 40, 80 -> next bets 20, 40, 80, then 200 (160 isn't a step), 400, over max
-    assert [mart_bet(x) for x in (0, 10, 30, 70, 150, 350, 750)] == [10, 20, 40, 80, 200, 400, None]
-    assert mart_bet(20) == 30                               # a lost double counts its 2x
-
+    # AUTO after a split: hand 2 first (acts only on a total read after its last key), then hand 1.
+    sp, T = {"hand": 2, "p": None, "at": 0.0, "was": None}, 100.0
+    assert split_auto(sp, 17, "?", 6, True, False, True, T) is None            # hand 2 hidden: wait
+    assert split_auto(sp, 17, 13, 6, True, False, True, T + .1) == STAND        # 13 vs 6 stands
+    assert sp["hand"] == 1 and split_auto(sp, 17, 13, 6, True, False, True, T + .5) is None   # too soon
+    assert split_auto(sp, 17, 13, 6, True, False, True, T + 1.5) == DOUBLE      # soft 17 vs 6
+    sp, T = {"hand": 2, "p": None, "at": 0.0, "was": None}, 100.0
+    assert split_auto(sp, 18, 12, 10, False, False, False, T) == HIT            # 12 vs 10 hits
+    assert split_auto(sp, 18, 12, 10, False, False, False, T + 1.5) is None     # card not shown yet
+    assert split_auto(sp, 18, "?", 10, False, False, False, T + 2) is None      # hidden after the hit
+    assert split_auto(sp, 18, 22, 10, False, False, False, T + 2.5) == STAND    # bust: on to hand 1, 18 stands
+    sp, T = {"hand": 2, "p": None, "at": 0.0, "was": None}, 100.0
+    assert split_auto(sp, 8, "?", 10, False, False, True, T) is None
+    assert split_auto(sp, 15, "?", 10, False, False, True, T + 5) == HIT and sp["hand"] == 1   # hand 1 moved first
+    print("OK: AUTO split play")
 
 if __name__ == "__main__":
     test() if "--test" in sys.argv else main()

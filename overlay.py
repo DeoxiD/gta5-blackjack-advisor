@@ -5,10 +5,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 W, H = 380, 444
 SS = 3                                   # drawn 3x larger, then shrunk = smooth edges
-STATS = (190, 408, 278, 438)             # click areas
-RESET = (284, 408, 372, 438)
-AUTO = (14, 408, 96, 438)
-MART = (100, 408, 184, 438)          # Martingale bets on/off (AUTO only)
+AUTO = (14, 408, 130, 438)               # click areas
+STATS = (136, 408, 252, 438)
+RESET = (258, 408, 366, 438)
 CLOSE = (346, 4, 376, 34)
 
 BLACK, BODY, ROW = "#000000", "#101213", "#1c2022"
@@ -90,7 +89,7 @@ def render(s):
             label = f"hand {i + 1}" + (", played first" if i else "")
             text(W - 14, y + 18, label + (f",  {best[1][0]:.0%} win" if best else
                                          ",  total hidden by cards" if not total else ""), 15, DIM, "rm")
-        text(14, 236, "Split: you press the keys, AUTO waits" if s.get("auto") else
+        text(14, 236, s.get("auto_note") or "AUTO plays hand 2, then hand 1" if s.get("auto") else
              "Play the move for the hand you are asked about", 15, YELLOW)
     elif s["hand"]:
         p, dealer, soft, options, alt = s["hand"]
@@ -160,11 +159,9 @@ def render(s):
     # --- buttons
     box(0, 400, W, H, BLACK)
     box(*AUTO, GREEN if s.get("auto") else ROW)
-    text(55, 423, "AUTO ON" if s.get("auto") else "AUTO OFF", 15, BLACK if s.get("auto") else TEXT, "mm")
-    box(*MART, YELLOW if s.get("mart") else ROW)
-    text(142, 423, "MART ON" if s.get("mart") else "MART OFF", 15, BLACK if s.get("mart") else TEXT, "mm")
+    text(72, 423, "AUTO ON" if s.get("auto") else "AUTO OFF", 15, BLACK if s.get("auto") else TEXT, "mm")
     box(*STATS, ROW)
-    text(234, 423, "Statistics", 15, TEXT, "mm")
+    text(194, 423, "Statistics", 15, TEXT, "mm")
     box(*RESET, RED if s["confirm"] else ROW)
-    text(328, 423, "Sure?" if s["confirm"] else "Reset", 15, BLACK if s["confirm"] else TEXT, "mm")
+    text(312, 423, "Sure?" if s["confirm"] else "Reset", 15, BLACK if s["confirm"] else TEXT, "mm")
     return im.resize((W, H), Image.LANCZOS)
