@@ -9,6 +9,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-9a9e9b?style=for-the-badge&labelColor=0b0c0c" alt="MIT license"></a>
 </p>
 
+<p align="center"><b><a href="docs/promo.mp4">▶ Watch the 30-second video</a></b></p>
+
 <p align="center">
   <a href="#what-it-does">What it does</a> &nbsp;·&nbsp;
   <a href="#download-and-run-windows">Download</a> &nbsp;·&nbsp;
