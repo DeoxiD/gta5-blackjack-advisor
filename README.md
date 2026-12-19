@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-9a9e9b?style=for-the-badge&labelColor=0b0c0c" alt="MIT license"></a>
 </p>
 
-<h1 align="center">GTA 5 Blackjack Advisor — Majestic RP casino helper</h1>
+<h1 align="center">GTA 5 Blackjack Bot &amp; Advisor — Majestic RP casino</h1>
 
 <p align="center">
   <a href="https://deoxid.github.io/gta5-blackjack-advisor/"><img src="docs/promo.gif" alt="GTA 5 blackjack advisor video: overlay shows the best move at the Majestic RP casino table" width="100%"></a>
